@@ -134,16 +134,21 @@ async def import_profile_from_zip(file_bytes: bytes, db: Session) -> VoiceProfil
     Raises:
         ValueError: If ZIP is invalid or missing required files
     """
+    from ..utils.limits import MaliciousArchiveError, validate_zip
+
     zip_buffer = io.BytesIO(file_bytes)
-    
+
     try:
         with zipfile.ZipFile(zip_buffer, 'r') as zip_file:
+            # Reject decompression bombs before reading any member.
+            validate_zip(zip_file)
+
             # Validate ZIP structure
             namelist = zip_file.namelist()
-            
+
             if "manifest.json" not in namelist:
                 raise ValueError("ZIP archive missing manifest.json")
-            
+
             if "samples.json" not in namelist:
                 raise ValueError("ZIP archive missing samples.json")
             
@@ -350,22 +355,27 @@ async def import_generation_from_zip(file_bytes: bytes, db: Session) -> dict:
     from datetime import datetime
     from .. import config
     
+    from ..utils.limits import validate_zip
+
     zip_buffer = io.BytesIO(file_bytes)
-    
+
     try:
         with zipfile.ZipFile(zip_buffer, 'r') as zip_file:
+            # Reject decompression bombs before reading any member.
+            validate_zip(zip_file)
+
             # Validate ZIP structure
             namelist = zip_file.namelist()
-            
+
             if "manifest.json" not in namelist:
                 raise ValueError("ZIP archive missing manifest.json")
-            
+
             # Read manifest
             manifest_data = json.loads(zip_file.read("manifest.json"))
-            
+
             if "version" not in manifest_data:
                 raise ValueError("Invalid manifest.json: missing version")
-            
+
             if "generation" not in manifest_data:
                 raise ValueError("Invalid manifest.json: missing generation data")
             

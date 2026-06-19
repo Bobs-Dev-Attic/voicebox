@@ -6,8 +6,8 @@ We release patches for security vulnerabilities. Which versions are eligible for
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.3.x   | :white_check_mark: |
-| < 0.3   | :x:                |
+| 0.5.x   | :white_check_mark: |
+| < 0.5   | :x:                |
 
 ## Reporting a Vulnerability
 
@@ -43,31 +43,63 @@ We will:
 - **Secrets** - Never commit API keys or signing keys
 - **Signing** - All releases are cryptographically signed
 
-## Known Security Considerations
+## Threat Model & Trust Boundary
+
+Voicebox is a single-user, local-first desktop app. The backend API (REST +
+MCP) binds to `127.0.0.1:17493` by default.
+
+- **Loopback (default):** the API does not require a token, matching the
+  documented single-user local trust model. It is hardened against the two
+  ways a *remote* attacker can still reach a loopback server:
+  - a **Host-header allowlist** rejects DNS-rebinding (only loopback names,
+    IP-literal hosts, and `VOICEBOX_ALLOWED_HOSTS` are accepted);
+  - an **Origin check** rejects cross-origin state-changing requests, so a
+    malicious web page you visit cannot drive `/generate`, `/speak`, etc.
+  Set `VOICEBOX_REQUIRE_AUTH=1` to additionally require the token on loopback.
+- **Remote bind (non-loopback):** a bearer **token is mandatory**. The server
+  refuses protected routes without it and prints the token at startup
+  (`API auth required. Token: …`). Provide it via the
+  `Authorization: Bearer <token>` header, the `X-Voicebox-Token` header, or a
+  `?token=` query parameter (used by media/SSE URLs that can't set headers).
+  Override the generated token with `VOICEBOX_AUTH_TOKEN`.
 
 ### Local Processing
 
-Voicebox processes all audio locally by default. Your voice data never leaves your machine unless you explicitly enable remote server mode.
+Voicebox processes all audio locally by default. Your voice data never leaves
+your machine unless you explicitly enable remote server mode. Captures
+(dictation audio + transcripts) are stored unencrypted in your data directory;
+treat that directory as sensitive.
 
 ### Remote Server Mode
 
-When connecting to a remote server:
-- Ensure the server is on a trusted network
-- Use HTTPS for remote connections
-- Verify server identity before connecting
+When exposing the backend off-host:
+- A token is required (above). Still prefer a **reverse proxy or VPN
+  (Tailscale/WireGuard)** as the primary control — see the Remote Mode docs.
+- Use HTTPS (terminate TLS at the proxy).
+- Restrict the firewall to known client IPs.
 
 ### Auto-Updates
 
-- Updates are cryptographically signed
+- Updates are cryptographically signed (minisign)
 - Signature verification happens before installation
 - Only HTTPS endpoints are allowed
 
-### Python Server
+### Supply Chain (CUDA sidecar)
 
-The embedded Python server:
-- Runs locally by default (localhost only)
-- Can be configured for remote access
-- Uses standard FastAPI security practices
+The optional CUDA sidecar is downloaded from GitHub Releases, integrity-checked
+(SHA-256) and, when a release signing key is configured
+(`VOICEBOX_CUDA_MINISIGN_PUBKEY`), verified with a **minisign** signature before
+it is executed.
+
+### Uploads
+
+Audio uploads and ZIP imports are size-capped and screened for decompression
+bombs to prevent disk/memory exhaustion (tune via `VOICEBOX_MAX_*`).
+
+### Desktop Webview
+
+The Tauri webview runs under a Content-Security-Policy, cannot execute shell
+commands, and has production devtools and the global Tauri API disabled.
 
 ## Disclosure Timeline
 

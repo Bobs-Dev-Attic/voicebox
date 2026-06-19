@@ -104,8 +104,14 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    _configure_cors(application)
+    from .security import SecurityMiddleware
+
+    # Middleware runs outermost-first in reverse registration order, so add
+    # CORS last to keep it outermost: it answers preflight and stamps CORS
+    # headers before SecurityMiddleware enforces host/origin/token policy.
     application.add_middleware(ClientIdMiddleware)
+    application.add_middleware(SecurityMiddleware)
+    _configure_cors(application)
     register_routers(application)
     application.mount("/mcp", mcp_app)
     logger.info("MCP: mounted at /mcp")

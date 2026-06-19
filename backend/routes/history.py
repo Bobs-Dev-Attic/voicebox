@@ -46,6 +46,11 @@ async def import_generation(
     """Import a generation from a ZIP archive."""
     MAX_FILE_SIZE = 50 * 1024 * 1024
 
+    if file.size is not None and file.size > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=413, detail=f"File too large. Maximum size is {MAX_FILE_SIZE / (1024 * 1024)}MB"
+        )
+
     content = await file.read()
 
     if len(content) > MAX_FILE_SIZE:

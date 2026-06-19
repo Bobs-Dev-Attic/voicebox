@@ -36,6 +36,8 @@ export function ConnectionForm() {
   const setKeepServerRunningOnClose = useServerStore((state) => state.setKeepServerRunningOnClose);
   const mode = useServerStore((state) => state.mode);
   const setMode = useServerStore((state) => state.setMode);
+  const authToken = useServerStore((state) => state.authToken);
+  const setAuthToken = useServerStore((state) => state.setAuthToken);
   const { toast } = useToast();
   const { data: health, isLoading, error: healthError } = useServerHealth();
 
@@ -88,6 +90,27 @@ export function ConnectionForm() {
             {isDirty && <Button type="submit">Update Connection</Button>}
           </form>
         </Form>
+
+        {/* API token — only needed for remote servers that enforce auth.
+            The bundled local (loopback) server doesn't require one. */}
+        <div className="mt-4 space-y-1">
+          <label htmlFor="authToken" className="text-sm font-medium leading-none">
+            API token
+          </label>
+          <Input
+            id="authToken"
+            type="password"
+            autoComplete="off"
+            placeholder="Required only for remote servers with auth enabled"
+            value={authToken}
+            onChange={(e) => setAuthToken(e.target.value)}
+          />
+          <p className="text-sm text-muted-foreground">
+            Sent as a bearer token to the backend. Find it in the remote server's
+            startup logs (printed as “API auth required. Token: …”). Leave blank
+            for the default local server.
+          </p>
+        </div>
 
         {/* Connection status */}
         <div className="mt-4">

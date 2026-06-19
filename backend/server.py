@@ -286,6 +286,15 @@ if __name__ == "__main__":
             logger.info(f"Setting data directory to: {args.data_dir}")
             config.set_data_dir(args.data_dir)
 
+        # Derive auth posture from the bind host (mandatory off-loopback) and
+        # surface the token / remote warning before serving.
+        config.set_bind_host(args.host)
+        try:
+            from backend.main import _announce_auth
+            _announce_auth(args.host, args.port)
+        except Exception:
+            logger.warning("Could not announce auth posture", exc_info=True)
+
         # Initialize database after data directory is set
         logger.info("Initializing database...")
         database.init_db()
