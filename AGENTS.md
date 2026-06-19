@@ -61,6 +61,7 @@ Backend tests are fast and don't need GPUs/models — **run `just test` after ba
 ## Gotchas that cause rework (learn from the scars)
 - **Frozen-binary imports**: PyInstaller bundles break some libs' runtime `pip`/`spacy.cli.download()` calls — that's why several deps are pinned to wheels and installed `--no-deps`. Don't "simplify" `requirements.txt` without reading the comments there.
 - **`--no-deps` engines**: `chatterbox-tts`, `hume-tada` are installed `--no-deps` due to incompatible pins; their sub-deps are listed explicitly in `backend/requirements.txt`.
+- **`git+` deps are SHA-pinned** for reproducibility: `linacodec`/`Zipvoice` (`backend/requirements.txt`) and `Qwen3-TTS` (`Dockerfile` + `justfile`). To upgrade one, resolve `git ls-remote <url> HEAD` and update the `@<sha>` everywhere it appears. There is no Python lockfile yet (see `TODO.md` P1 for why); the root `requirements.txt` was removed — use `backend/requirements.txt`.
 - **Offline guards**: there are tests (`test_offline_*`) ensuring HF-offline paths don't crash. Don't add network calls on inference paths.
 - **MLX vs PyTorch registry drift**: model fallbacks must stay in sync across backends (past bugs: #485/#423/#329).
 - **CORS allowlist is intentional** (`app.py:117`) — but it is *not* the security boundary; don't treat it as auth (see AUDIT S2).
