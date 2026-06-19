@@ -7,21 +7,28 @@ Legend: 🔴 security/data-risk · 🟠 correctness/UX · 🟡 hygiene · 🟢 n
 
 ---
 
+> **Update (security pass):** S1–S6 are implemented on this branch. Remaining
+> sub-items are called out inline as ⏳ residuals. See `docs/AUDIT.md` §7 and the
+> commit history for details.
+
 ## P0 — Do first (exploitable now, or trust-defining)
 
-- [ ] 🔴 **S2 — Add Host-header allowlist middleware** (`backend/app.py`). Reject requests whose `Host` isn't `127.0.0.1:<port>` / `localhost:<port>` / a configured remote host. This is the standard anti-DNS-rebinding control and is low-effort. *Closes the drive-by-website attack even before tokens land.*
-- [ ] 🔴 **S1 — Per-install bearer token for the API/MCP.** Generate on first run, store in data dir, inject from the Tauri client + `.mcp.json`. Enforce on all state-changing routes; **mandatory** when bind ≠ loopback.
-- [ ] 🔴 **S4 — Lock down the Tauri webview** (`tauri/src-tauri/capabilities/default.json` + `tauri.conf.json`):
-  - [ ] Set a CSP (replace `"csp": null`).
-  - [ ] Replace `fs:read-all`/`fs:write-all` with scoped data/cache paths.
-  - [ ] Replace `shell:allow-execute`/`allow-spawn` with a command allowlist (or move shell calls into Rust commands).
-  - [ ] `withGlobalTauri: false`; gate `devtools` behind `#[cfg(debug_assertions)]`; narrow `shell.open`.
-- [ ] 🔴 **S3 — Refuse non-loopback bind without a token** (`backend/main.py`) and rewrite `docs/.../remote-mode.mdx` to make reverse-proxy/Tailscale the only supported remote path. Loud log + UI warning when remote.
+- [x] 🔴 **S2 — Host-header allowlist + Origin/CSRF check** (`backend/security.py`, wired in `backend/app.py`). Rejects DNS-rebinding (bad `Host`) and cross-origin state-changing requests. Always on, including loopback. Tested in `backend/tests/test_security_middleware.py`.
+- [x] 🔴 **S1 — Per-install bearer token for the API/MCP.** Auto-generated, stored in the data dir, accepted via `Authorization: Bearer` / `X-Voicebox-Token` / `?token=`. Enforced when bind ≠ loopback or `VOICEBOX_REQUIRE_AUTH=1`. Frontend sends it (header on fetch, `?token=` on media/SSE); remote users set it in **Settings → Server → API token**; web reads `?token=` once.
+  - ⏳ Residual: the *bundled local* server stays token-optional on loopback (preserves the documented single-user trust model); set `VOICEBOX_REQUIRE_AUTH=1` to force it. Wiring the Tauri shell to pass a token to the local sidecar is a future hardening if loopback-enforcement becomes the default.
+- [x] 🔴 **S4 — Lock down the Tauri webview** (`tauri/src-tauri/{tauri.conf.json,capabilities/default.json}`):
+  - [x] Set a CSP (replaced `"csp": null`).
+  - [x] Removed webview `shell:allow-execute`/`allow-spawn` (JS never used them; the sidecar is spawned from Rust). Narrowed `shell.open`.
+  - [x] `withGlobalTauri: false`; production `devtools` disabled (omitted → follows build profile).
+  - [ ] ⚠️ **Validate the new CSP against the built app** (`just build` → launch). The policy allows `script-src 'self' 'wasm-unsafe-eval'` and permissive `connect-src` (remote mode needs arbitrary hosts); if the bundle needs `'unsafe-eval'` or inline scripts, loosen minimally. Couldn't be runtime-tested in the audit environment.
+  - [ ] ⏳ Residual: `fs:read-all`/`fs:write-all` are still broad — capture export / file save use them via the save-dialog. Scoping needs dialog-granted-path wiring + manual testing; tracked here, not done blind.
+- [x] 🔴 **S3 — Mandatory auth on non-loopback bind** (`backend/main.py`, `backend/server.py`): the token is enforced automatically off-loopback, with a loud startup warning. `docs/overview/remote-mode.mdx` now documents token + reverse-proxy/Tailscale as the supported path.
 
 ## P1 — High value, low/medium effort
 
-- [ ] 🔴 **S5 — Minisign-sign + verify the CUDA sidecar archives** (`backend/services/cuda.py`), mirroring the app updater. Removes an RCE-grade supply-chain gap.
-- [ ] 🔴 **S6 — Upload & zip-bomb limits**: max request body on `/transcribe` (`backend/routes/transcription.py`); per-member + total decompressed-size + member-count caps in both zip importers (`backend/services/export_import.py`).
+- [x] 🔴 **S5 — Minisign verification for the CUDA sidecar** (`backend/utils/minisign.py`, wired in `backend/services/cuda.py`). Fail-closed when `VOICEBOX_CUDA_MINISIGN_PUBKEY` is set; SHA-256 still runs. Parser unit-tested (`backend/tests/test_minisign.py`).
+  - ⏳ Residual (maintainer, needs CI secret): have `release.yml` sign `voicebox-server-cuda.tar.gz` + `cuda-libs-*.tar.gz` with the release minisign key, publish the `.minisig` files, and bake the public key into `CUDA_MINISIGN_PUBKEY`. Until then it runs in SHA-256-only mode with a warning.
+- [x] 🔴 **S6 — Upload & zip-bomb limits** (`backend/utils/limits.py`): streaming size cap on `/transcribe` + `/captures`; early `Content-Length` rejection + decompression-bomb screening (member count / per-member / total / ratio) in both ZIP importers. Tested in `backend/tests/test_upload_limits.py`.
 - [ ] 🟡 **P1 — Pin Python deps**: hashed lockfile (`uv pip compile`/`pip-compile --generate-hashes`), pin `linacodec`/`Zipvoice` `git+` deps to commit SHAs (`backend/requirements.txt:21-22`), reconcile/remove the stray root `requirements.txt`.
 - [ ] 🟠 **P2 — Fix audio-silence-after-interruption (#41)**: wire `AudioContext.resume()` on user gesture + `visibilitychange`/`statechange` listeners into the main player (port the `useStoryPlayback.ts` workaround).
 - [ ] 🟡 **S7 — Rewrite `SECURITY.md`** to the real threat model + bump supported versions; add `THREAT_MODEL.md`.

@@ -1,5 +1,5 @@
 import type { LanguageCode } from '@/lib/constants/languages';
-import { useServerStore } from '@/stores/serverStore';
+import { appendAuthToken, authHeaders, useServerStore } from '@/stores/serverStore';
 import type {
   ActiveTasksResponse,
   ApplyEffectsRequest,
@@ -79,6 +79,7 @@ class ApiClient {
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...authHeaders(),
         ...options?.headers,
       },
     });
@@ -154,6 +155,7 @@ class ApiClient {
 
     const response = await fetch(url, {
       method: 'POST',
+      headers: authHeaders(),
       body: formData,
     });
 
@@ -189,7 +191,7 @@ class ApiClient {
 
   async exportProfile(profileId: string): Promise<Blob> {
     const url = `${this.getBaseUrl()}/profiles/${profileId}/export`;
-    const response = await fetch(url);
+    const response = await fetch(url, { headers: authHeaders() });
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({
@@ -208,6 +210,7 @@ class ApiClient {
 
     const response = await fetch(url, {
       method: 'POST',
+      headers: authHeaders(),
       body: formData,
     });
 
@@ -228,6 +231,7 @@ class ApiClient {
 
     const response = await fetch(url, {
       method: 'POST',
+      headers: authHeaders(),
       body: formData,
     });
 
@@ -278,6 +282,7 @@ class ApiClient {
     form.append('file', file);
     const res = await fetch(`${this.getBaseUrl()}/generate/import`, {
       method: 'POST',
+      headers: authHeaders(),
       body: form,
     });
     if (!res.ok) {
@@ -325,7 +330,7 @@ class ApiClient {
 
   async exportGeneration(generationId: string): Promise<Blob> {
     const url = `${this.getBaseUrl()}/history/${generationId}/export`;
-    const response = await fetch(url);
+    const response = await fetch(url, { headers: authHeaders() });
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({
@@ -339,7 +344,7 @@ class ApiClient {
 
   async exportGenerationAudio(generationId: string): Promise<Blob> {
     const url = `${this.getBaseUrl()}/history/${generationId}/export-audio`;
-    const response = await fetch(url);
+    const response = await fetch(url, { headers: authHeaders() });
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({
@@ -364,6 +369,7 @@ class ApiClient {
 
     const response = await fetch(url, {
       method: 'POST',
+      headers: authHeaders(),
       body: formData,
     });
 
@@ -379,16 +385,16 @@ class ApiClient {
 
   // Generation status SSE
   getGenerationStatusUrl(generationId: string): string {
-    return `${this.getBaseUrl()}/generate/${generationId}/status`;
+    return appendAuthToken(`${this.getBaseUrl()}/generate/${generationId}/status`);
   }
 
   // Audio
   getAudioUrl(audioId: string): string {
-    return `${this.getBaseUrl()}/audio/${audioId}`;
+    return appendAuthToken(`${this.getBaseUrl()}/audio/${audioId}`);
   }
 
   getSampleUrl(sampleId: string): string {
-    return `${this.getBaseUrl()}/samples/${sampleId}`;
+    return appendAuthToken(`${this.getBaseUrl()}/samples/${sampleId}`);
   }
 
   // Transcription
@@ -409,6 +415,7 @@ class ApiClient {
     const url = `${this.getBaseUrl()}/transcribe`;
     const response = await fetch(url, {
       method: 'POST',
+      headers: authHeaders(),
       body: formData,
     });
 
@@ -448,7 +455,7 @@ class ApiClient {
     if (options?.sttModel) formData.append('stt_model', options.sttModel);
 
     const url = `${this.getBaseUrl()}/captures`;
-    const response = await fetch(url, { method: 'POST', body: formData });
+    const response = await fetch(url, { method: 'POST', headers: authHeaders(), body: formData });
     if (!response.ok) {
       const error = await response.json().catch(() => ({
         detail: response.statusText,
@@ -485,7 +492,7 @@ class ApiClient {
   }
 
   getCaptureAudioUrl(captureId: string): string {
-    return `${this.getBaseUrl()}/captures/${captureId}/audio`;
+    return appendAuthToken(`${this.getBaseUrl()}/captures/${captureId}/audio`);
   }
 
   // Settings
@@ -557,7 +564,7 @@ class ApiClient {
   }
 
   getMigrationProgressUrl(): string {
-    return `${this.getBaseUrl()}/models/migrate/progress`;
+    return appendAuthToken(`${this.getBaseUrl()}/models/migrate/progress`);
   }
 
   async triggerModelDownload(modelName: string): Promise<{ message: string }> {
@@ -812,7 +819,7 @@ class ApiClient {
 
   async exportStoryAudio(storyId: string): Promise<Blob> {
     const url = `${this.getBaseUrl()}/stories/${storyId}/export-audio`;
-    const response = await fetch(url);
+    const response = await fetch(url, { headers: authHeaders() });
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({
@@ -890,7 +897,7 @@ class ApiClient {
   }
 
   getVersionAudioUrl(versionId: string): string {
-    return `${this.getBaseUrl()}/audio/version/${versionId}`;
+    return appendAuthToken(`${this.getBaseUrl()}/audio/version/${versionId}`);
   }
 
   async updateProfileEffects(
@@ -907,7 +914,7 @@ class ApiClient {
     const url = `${this.getBaseUrl()}/effects/preview/${generationId}`;
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ effects_chain: effectsChain }),
     });
 

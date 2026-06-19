@@ -67,10 +67,12 @@ Backend tests are fast and don't need GPUs/models — **run `just test` after ba
 - **Storage paths** are normalized through `config.to_storage_path` / `resolve_storage_path` — use them; don't store absolute paths in the DB.
 
 ## Security guardrails for *your* changes
-- Never widen the Tauri capabilities (`tauri/src-tauri/capabilities/default.json`) or add `eval`/`innerHTML` sinks; the webview is over-privileged already (AUDIT S4).
+- **Auth/host/CSRF live in `backend/security.py`** (`SecurityMiddleware`, wired in `app.py`). Token is auto-generated in the data dir, required off-loopback (or with `VOICEBOX_REQUIRE_AUTH=1`), accepted via `Authorization: Bearer` / `X-Voicebox-Token` / `?token=`. Don't bypass it; if you add a public endpoint that must skip auth, extend `_PUBLIC_EXACT`/`_PUBLIC_PREFIXES` deliberately.
+- **Frontend must carry the token** on any new backend call: JSON/fetch via `authHeaders()`, and media/SSE/`<img>`/`<audio>` URLs via `appendAuthToken()` (both in `app/src/stores/serverStore.ts`). It's a no-op when no token is set (loopback), so it's always safe to add.
+- Never widen the Tauri capabilities (`tauri/src-tauri/capabilities/default.json`), loosen the CSP, or add `eval`/`innerHTML` sinks; the webview no longer has shell-exec and runs under a CSP (AUDIT S4).
 - Any new endpoint that reads the host filesystem must gate on `request_is_loopback()` (`backend/mcp_server/context.py`).
-- Don't add unauthenticated state-changing routes assuming "localhost is safe" — that assumption is being fixed, not extended (AUDIT S1–S3).
-- Verify-then-execute for anything downloaded (AUDIT S5).
+- Don't add unauthenticated state-changing routes assuming "localhost is safe" — that assumption is enforced now, not assumed (AUDIT S1–S3).
+- Cap any new upload and screen any new archive via `backend/utils/limits.py` (AUDIT S6). Verify-then-execute anything downloaded; sign with minisign (`backend/utils/minisign.py`, AUDIT S5).
 
 ## Don't-do list
 - Don't open a PR unless explicitly asked.

@@ -37,7 +37,7 @@ import {
 } from '@/lib/hooks/useProfiles';
 import { cn } from '@/lib/utils/cn';
 import { usePlayerStore } from '@/stores/playerStore';
-import { useServerStore } from '@/stores/serverStore';
+import { appendAuthToken, useServerStore } from '@/stores/serverStore';
 
 function makeProfileSchema(t: (key: string) => string) {
   return z.object({
@@ -100,7 +100,7 @@ export function VoiceInspector({ profileId }: VoiceInspectorProps) {
   // Avatar preview
   useEffect(() => {
     if (profile?.avatar_path) {
-      setAvatarPreview(`${serverUrl}/profiles/${profile.id}/avatar`);
+      setAvatarPreview(appendAuthToken(`${serverUrl}/profiles/${profile.id}/avatar`));
     } else {
       setAvatarPreview(null);
     }

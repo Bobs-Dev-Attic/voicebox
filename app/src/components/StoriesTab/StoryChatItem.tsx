@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { StoryItemDetail } from '@/lib/api/types';
 import { cn } from '@/lib/utils/cn';
 import { useStoryStore } from '@/stores/storyStore';
-import { useServerStore } from '@/stores/serverStore';
+import { appendAuthToken, useServerStore } from '@/stores/serverStore';
 
 interface StoryChatItemProps {
   item: StoryItemDetail;
@@ -42,7 +42,7 @@ export function StoryChatItem({
   const serverUrl = useServerStore((state) => state.serverUrl);
   const [avatarError, setAvatarError] = useState(false);
 
-  const avatarUrl = `${serverUrl}/profiles/${item.profile_id}/avatar`;
+  const avatarUrl = appendAuthToken(`${serverUrl}/profiles/${item.profile_id}/avatar`);
 
   // Check if this item is currently playing based on timecode
   const itemStartMs = item.start_time_ms;

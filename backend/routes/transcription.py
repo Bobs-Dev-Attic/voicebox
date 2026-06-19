@@ -23,12 +23,14 @@ async def transcribe_audio(
     model: str | None = Form(None),
 ):
     """Transcribe audio file to text."""
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-        while chunk := await file.read(UPLOAD_CHUNK_SIZE):
-            tmp.write(chunk)
-        tmp_path = tmp.name
+    from ..utils.limits import UploadTooLargeError, stream_upload_to
 
+    tmp_path: str | None = None
     try:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+            tmp_path = tmp.name
+            await stream_upload_to(file, tmp, chunk_size=UPLOAD_CHUNK_SIZE)
+
         from ..utils.audio import load_audio
         from ..backends import WHISPER_HF_REPOS
 
@@ -76,9 +78,12 @@ async def transcribe_audio(
             duration=duration,
         )
 
+    except UploadTooLargeError as e:
+        raise HTTPException(status_code=413, detail=str(e)) from e
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        Path(tmp_path).unlink(missing_ok=True)
+        if tmp_path:
+            Path(tmp_path).unlink(missing_ok=True)

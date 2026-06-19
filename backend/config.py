@@ -21,6 +21,47 @@ if _custom_models_dir:
 # Default data directory (used in development)
 _data_dir = Path("data").resolve()
 
+# Whether the API requires a bearer token for protected routes. Set from the
+# server entry points based on the bind host (mandatory on non-loopback binds)
+# and the VOICEBOX_REQUIRE_AUTH env override. See ``backend/security.py``.
+_require_auth: bool = False
+
+
+def _host_is_loopback(host: str) -> bool:
+    """True when a uvicorn bind host only accepts loopback connections."""
+    import ipaddress
+
+    host = (host or "").strip()
+    if host in ("localhost", ""):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        # Hostnames other than "localhost" can't be assumed loopback.
+        return False
+
+
+def set_bind_host(host: str) -> None:
+    """Record the bind host and derive whether auth is required.
+
+    Auth is mandatory on any non-loopback bind (remote mode) so the open
+    REST/MCP surface isn't exposed unauthenticated to the network. The
+    ``VOICEBOX_REQUIRE_AUTH`` env var forces it on even for loopback.
+    """
+    global _require_auth
+    env_force = os.environ.get("VOICEBOX_REQUIRE_AUTH", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+    _require_auth = env_force or not _host_is_loopback(host)
+
+
+def is_auth_required() -> bool:
+    """Whether protected routes must present a valid bearer token."""
+    return _require_auth
+
 
 def _path_relative_to_any_data_dir(path: Path) -> Path | None:
     """Extract the path within a data dir from an absolute or relative path."""

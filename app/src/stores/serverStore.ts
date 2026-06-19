@@ -6,6 +6,13 @@ interface ServerStore {
   serverUrl: string;
   setServerUrl: (url: string) => void;
 
+  // Bearer token for the backend API. Empty for the default local (loopback)
+  // server, which doesn't require auth; set for remote servers that enforce
+  // it. Sent as `Authorization: Bearer` on fetches and `?token=` on media/SSE
+  // URLs (see lib/api/client.ts).
+  authToken: string;
+  setAuthToken: (token: string) => void;
+
   isConnected: boolean;
   setIsConnected: (connected: boolean) => void;
 
@@ -73,6 +80,15 @@ export const useServerStore = create<ServerStore>()(
         }
       },
 
+      authToken: '',
+      setAuthToken: (token) => {
+        const prev = get().authToken;
+        set({ authToken: token });
+        if (token !== prev) {
+          invalidateAllServerData();
+        }
+      },
+
       isConnected: false,
       setIsConnected: (connected) => set({ isConnected: connected }),
 
@@ -90,3 +106,24 @@ export const useServerStore = create<ServerStore>()(
     },
   ),
 );
+
+/**
+ * Auth header for fetch/XHR requests, or an empty object when no token is set
+ * (the default local server doesn't require one).
+ */
+export function authHeaders(): Record<string, string> {
+  const token = useServerStore.getState().authToken;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/**
+ * Append the auth token as a `?token=` query param. Used for URLs consumed by
+ * media elements (`<audio src>`) and `EventSource`, which cannot set headers.
+ * Returns the URL unchanged when no token is set.
+ */
+export function appendAuthToken(url: string): string {
+  const token = useServerStore.getState().authToken;
+  if (!token) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}token=${encodeURIComponent(token)}`;
+}

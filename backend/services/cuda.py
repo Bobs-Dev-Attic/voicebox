@@ -31,6 +31,13 @@ GITHUB_RELEASES_URL = "https://github.com/jamiepine/voicebox/releases/download"
 
 PROGRESS_KEY = "cuda-backend"
 
+# Minisign public key used to authenticate downloaded CUDA archives. When set
+# (baked in here at release time, or via env), a valid ``.minisig`` signature
+# is REQUIRED before extraction — a co-located SHA-256 only proves transport
+# integrity, not authenticity (AUDIT S5). Empty by default so existing releases
+# that ship only ``.sha256`` keep working; the SHA-256 check still runs.
+CUDA_MINISIGN_PUBKEY = os.environ.get("VOICEBOX_CUDA_MINISIGN_PUBKEY", "").strip()
+
 # The current expected CUDA libs version.  Bump this when we change the
 # CUDA toolkit version or torch's CUDA dependency changes (e.g. cu126 -> cu128).
 CUDA_LIBS_VERSION = "cu128-v1"
@@ -174,6 +181,21 @@ async def _download_and_extract_archive(
         except Exception as e:
             raise RuntimeError(f"{label}: failed to fetch checksum from {sha256_url}") from e
 
+    # Fetch the minisign signature when authentication is enabled. The archive
+    # is executed after extraction, so an authenticity check (not just the
+    # co-located SHA-256) is required when we have a trusted public key.
+    signature_text = None
+    if CUDA_MINISIGN_PUBKEY:
+        sig_url = f"{url}.minisig"
+        try:
+            sig_resp = await client.get(sig_url)
+            sig_resp.raise_for_status()
+            signature_text = sig_resp.text
+        except Exception as e:
+            raise RuntimeError(
+                f"{label}: signature required but unavailable at {sig_url}"
+            ) from e
+
     # Stream download, verify, and extract — always clean up temp file
     downloaded = 0
     try:
@@ -213,6 +235,24 @@ async def _download_and_extract_archive(
                     f"{label} integrity check failed: expected {expected_sha[:16]}..., got {actual[:16]}..."
                 )
             logger.info(f"{label}: integrity verified")
+
+        # Authenticate via minisign signature (fail-closed when a trusted
+        # public key is configured). This is the real supply-chain control;
+        # the SHA-256 above only catches transport corruption.
+        if CUDA_MINISIGN_PUBKEY:
+            from ..utils.minisign import SignatureError, verify_file
+
+            try:
+                verify_file(temp_path, signature_text or "", CUDA_MINISIGN_PUBKEY)
+            except SignatureError as e:
+                raise ValueError(f"{label} signature verification failed: {e}") from e
+            logger.info(f"{label}: signature verified")
+        else:
+            logger.warning(
+                "%s: downloaded without signature verification "
+                "(no CUDA minisign public key configured)",
+                label,
+            )
 
         # Extract (use data filter for path traversal protection on Python 3.12+)
         progress.update_progress(

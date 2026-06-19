@@ -45,12 +45,18 @@ In Remote Mode, the Voicebox desktop app (running on your local machine) communi
 
   <Step title="Start the Server">
     ```bash
-    # Allow external connections
-    uvicorn main:app --host 0.0.0.0 --port 17493
+    # Allow external connections (run from the repo root)
+    python -m backend.main --host 0.0.0.0 --port 17493
     ```
 
+    Use `python -m backend.main` (not raw `uvicorn`) so a non-loopback bind
+    enforces the API token. The token is printed at startup
+    (`API auth required. Token: …`) and persisted in the data directory; pin a
+    fixed one with `VOICEBOX_AUTH_TOKEN`.
+
     <Callout type="warn">
-      This exposes the server to your network. Use a firewall or VPN for security.
+      This exposes the server to your network. A token is required, but still
+      use a firewall or VPN — see Security Considerations below.
     </Callout>
   </Step>
 
@@ -81,6 +87,13 @@ In Remote Mode, the Voicebox desktop app (running on your local machine) communi
     ```
 
     Replace `<server-ip>` with your server's IP address
+  </Step>
+
+  <Step title="Enter the API token">
+    A non-loopback server **requires authentication**. Copy the token from the
+    server's startup logs (printed as `API auth required. Token: …`) into
+    **Settings → Server → API token**. The desktop app then sends it with every
+    request.
   </Step>
 
   <Step title="Test Connection">
@@ -117,12 +130,37 @@ In Remote Mode, the Voicebox desktop app (running on your local machine) communi
 ## Security Considerations
 
 <Callout type="warn">
-  The API currently has no authentication. Only use on trusted networks or with a VPN.
+  A non-loopback bind (`--host 0.0.0.0`) **requires a bearer token**. The server
+  generates one on first run, persists it in the data directory, and prints it
+  at startup. A token is necessary but **not sufficient** — still put the server
+  behind a VPN or authenticated reverse proxy.
 </Callout>
+
+### Authentication
+
+The server enforces a token automatically whenever it is bound to a
+non-loopback interface (or when `VOICEBOX_REQUIRE_AUTH=1`). Clients present it
+one of three ways:
+
+- `Authorization: Bearer <token>` — REST and MCP clients (`curl`, agents)
+- `X-Voicebox-Token: <token>` — alternative header
+- `?token=<token>` — for media `<audio>` and SSE URLs that can't set headers
+
+Set a fixed token instead of the generated one with `VOICEBOX_AUTH_TOKEN`.
+
+- **Desktop app:** paste the token into **Settings → Server → API token**.
+- **Web/browser access:** open `https://<host>/?token=<token>` once; the token
+  is stored locally and stripped from the address bar.
+- **MCP clients (remote):** add the `Authorization` header to your MCP config,
+  e.g. `"headers": { "Authorization": "Bearer <token>", "X-Voicebox-Client-Id": "cursor" }`.
+
+The server also rejects requests with an unexpected `Host` header
+(anti-DNS-rebinding); set `VOICEBOX_ALLOWED_HOSTS=host1,host2` if you front it
+with a domain name.
 
 **Best Practices:**
 - Use a VPN (WireGuard, Tailscale) instead of exposing to the internet
-- Run behind a reverse proxy with authentication (nginx + basic auth)
+- Run behind a reverse proxy that also enforces auth and terminates TLS
 - Use HTTPS with SSL certificates
 - Firewall rules to limit access to specific IPs
 

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import type { ModelProgress as ModelProgressType } from '@/lib/api/types';
-import { useServerStore } from '@/stores/serverStore';
+import { appendAuthToken, useServerStore } from '@/stores/serverStore';
 
 interface ModelProgressProps {
   modelName: string;
@@ -31,7 +31,7 @@ export function ModelProgress({
     console.log(`[ModelProgress] Connecting SSE for ${modelName}`);
 
     // Subscribe to progress updates via Server-Sent Events
-    const eventSource = new EventSource(`${serverUrl}/models/progress/${modelName}`);
+    const eventSource = new EventSource(appendAuthToken(`${serverUrl}/models/progress/${modelName}`));
 
     eventSource.onmessage = (event) => {
       try {

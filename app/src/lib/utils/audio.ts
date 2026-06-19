@@ -1,5 +1,7 @@
+import { appendAuthToken } from '@/stores/serverStore';
+
 export function createAudioUrl(audioId: string, serverUrl: string): string {
-  return `${serverUrl}/audio/${audioId}`;
+  return appendAuthToken(`${serverUrl}/audio/${audioId}`);
 }
 
 export function downloadAudio(url: string, filename: string): void {

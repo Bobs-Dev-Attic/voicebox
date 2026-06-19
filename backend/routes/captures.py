@@ -30,8 +30,17 @@ async def create_capture_endpoint(
     db: Session = Depends(get_db),
 ):
     """Upload audio, run STT, persist the capture."""
+    from ..utils.limits import MAX_UPLOAD_BYTES
+
     chunks = []
+    total = 0
     while chunk := await file.read(UPLOAD_CHUNK_SIZE):
+        total += len(chunk)
+        if total > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Upload exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit.",
+            )
         chunks.append(chunk)
     audio_bytes = b"".join(chunks)
 

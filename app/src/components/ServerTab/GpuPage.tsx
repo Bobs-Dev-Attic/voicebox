@@ -8,7 +8,7 @@ import { apiClient } from '@/lib/api/client';
 import type { CudaDownloadProgress, HealthResponse } from '@/lib/api/types';
 import { useServerHealth } from '@/lib/hooks/useServer';
 import { usePlatform } from '@/platform/PlatformContext';
-import { useServerStore } from '@/stores/serverStore';
+import { appendAuthToken, useServerStore } from '@/stores/serverStore';
 import { SettingRow, SettingSection } from './SettingRow';
 
 type RestartPhase = 'idle' | 'stopping' | 'waiting' | 'ready';
@@ -152,7 +152,7 @@ export function GpuPage() {
   useEffect(() => {
     if (!cudaDownloading || !serverUrl) return;
 
-    const eventSource = new EventSource(`${serverUrl}/backend/cuda-progress`);
+    const eventSource = new EventSource(appendAuthToken(`${serverUrl}/backend/cuda-progress`));
 
     eventSource.onmessage = (event) => {
       try {
